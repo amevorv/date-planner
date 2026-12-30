@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "date-planner-codes",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "PLANNER", "class_name": "PlannerObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlannerObject"] }],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://amevorv.github.io,http://localhost:5199",
+    "DATA_REPO": "amevorv/date-planner-data",
+    "GITHUB_API": "https://api.github.com"
+  }
+}

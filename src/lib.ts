@@ -9,6 +9,10 @@ export interface Plan {
   mapsUrl: string;
   date: string;
   time: string;
+  /** Who sent it, when it came in through a code. */
+  from?: string | null;
+  /** True once it's in the owner's private file. */
+  synced?: boolean;
 }
 
 export const PRICE_LABEL: Record<Price, string> = { 0: 'Free', 1: '₵', 2: '₵₵', 3: '₵₵₵' };

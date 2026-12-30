@@ -32,3 +32,16 @@ To refresh (about a 120 MB download; needs Python 3.9 or newer):
     npm test
 
 The date is the day the map data was published, which the app shows to visitors.
+
+## Access codes and saved dates
+
+The site works without this. When `src/config.ts` has a service address, two more things turn on:
+
+- **Owner sign-in** (`#/owner`): a master password opens the page that creates and cancels six-letter codes.
+- **Guest codes** (`#/join`): someone with a code can send the owner a date. They can't read anything back.
+
+`worker/` is the small Cloudflare service that checks codes. Dates live in `dates.json` in a separate private repo.
+Codes are stored only as keyed hashes, wrong tries are limited, and cancelling a code works at once.
+
+To set it up, run `worker/setup.sh` in a terminal. The master password and GitHub key go straight to Cloudflare
+and are never saved in this repo. To change either one later, run it again. A new password signs out every device.

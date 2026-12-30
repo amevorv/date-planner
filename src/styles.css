@@ -85,6 +85,15 @@ select { min-height: 44px; margin-left: 8px; padding: 0 10px; border: 1.5px soli
 .note .button { margin-top: 10px; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 0 10px; }
 select { max-width: 220px; }
+.lead { margin: 10px 0 16px; max-width: 65ch; }
+.stack { display: grid; gap: 12px; justify-items: start; max-width: 360px; }
+.stack label { display: grid; gap: 4px; width: 100%; }
+.stack input { width: 100%; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); }
+.stack .code-input { font-size: 1.5rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+.problem { color: var(--accent); font-weight: 600; margin: 10px 0; }
+.problem:empty { display: none; }
+.code { font-size: 2.25rem; font-weight: 800; letter-spacing: .14em; margin: 6px 0; user-select: all; }
+.link { margin-top: 10px; color: var(--soft); overflow-wrap: anywhere; }
 .group { font-size: 1.375rem; margin-top: 32px; }
 .group-note { color: var(--soft); margin-bottom: 12px; }
 .fatal { padding: 32px 20px; }

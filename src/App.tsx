@@ -1,10 +1,14 @@
 import { useEffect } from 'react';
 import { IDEAS, ideaById } from './ideas';
 import type { Database, Location, Scope } from './places';
-import { useHash, useStored, type Plan } from './lib';
+import { SERVICE_URL } from './config';
+import { Join } from './Join';
+import { useHash, useStored } from './lib';
 import { LocationBar } from './LocationBar';
+import { Owner } from './Owner';
 import { Plans } from './Plans';
 import { Results } from './Results';
+import { useDates } from './useDates';
 
 const LETTERS = [...new Set(IDEAS.map((idea) => idea.letter))];
 
@@ -14,10 +18,13 @@ export function App({ db }: { db: Database }) {
   const route = useHash();
   const [location, setLocation] = useStored<Location | null>('date-planner:ghana-location', null);
   const [scope, setScope] = useStored<Scope>('date-planner:scope', NEARBY);
-  const [plans, setPlans] = useStored<Plan[]>('date-planner:plans', []);
+  const dates = useDates();
+  const { plans, isGuest } = dates;
   const idea = ideaById(route);
   const showPlans = route === 'plans';
-  const open = Boolean(idea) || showPlans;
+  const showOwner = Boolean(SERVICE_URL) && route === 'owner';
+  const join = SERVICE_URL ? /^join(?:\/([a-z]*))?$/i.exec(route) : null;
+  const open = Boolean(idea) || showPlans || showOwner || Boolean(join);
 
   useEffect(() => {
     if (open) window.scrollTo(0, 0);
@@ -36,13 +43,13 @@ export function App({ db }: { db: Database }) {
         <LocationBar db={db} location={location} scope={scope} onScope={setScope}
           onChange={(next) => { setLocation(next); if (scope.kind !== 'near') setScope(NEARBY); }} />
         <a className="plans-link" href="#/plans" aria-current={showPlans ? 'page' : undefined}>
-          My dates{plans.length > 0 && <span className="count">{plans.length}</span>}
+          {isGuest ? 'Dates sent' : 'My dates'}{plans.length > 0 && <span className="count">{plans.length}</span>}
         </a>
       </header>
 
       <nav className="ideas" aria-label="Date ideas">
         <div className="ideas-head">
-          <h1>Pick a date, A to Z</h1>
+          <h1>{isGuest ? 'Pick our next date' : 'Pick a date, A to Z'}</h1>
           <button className="button" type="button" onClick={surprise}>Surprise us</button>
         </div>
         <ul>
@@ -63,10 +70,14 @@ export function App({ db }: { db: Database }) {
 
       <main className="panel">
         {open && <a className="back" href="#/">All ideas</a>}
-        {showPlans && <Plans plans={plans} onRemove={(id) => setPlans(plans.filter((p) => p.id !== id))} />}
+        {showPlans && <Plans dates={dates} />}
+        {showOwner && <Owner dates={dates} />}
+        {join && (
+          <Join key={route} code={join[1] ?? ''} onJoined={(code) => { dates.setGuestCode(code); window.location.replace('#/'); }} />
+        )}
         {idea && (
           <Results key={idea.id} db={db} idea={idea} location={location} scope={scope} onScope={setScope}
-            onPlan={(plan) => setPlans((old) => [...old, plan])} />
+            isGuest={isGuest} onPlan={dates.addPlan} />
         )}
         {!open && (
           <div className="empty">

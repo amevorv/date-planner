@@ -4,3 +4,5 @@ dist
 *.osm.pbf
 .env*
 .DS_Store
+worker/.wrangler
+worker/.dev.vars*

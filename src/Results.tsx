@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { Idea } from './ideas';
 import { formatDistance, PRICE_LABEL, PRICE_NAME, PRICES, RADII, today, type Plan } from './lib';
+import { messageOf } from './service';
 import { findPlaces, inScope, regionsOf, type Database, type Location, type Place, type Price, type Scope } from './places';
 
 const PAGE = 20;
@@ -11,7 +12,8 @@ interface Props {
   location: Location | null;
   scope: Scope;
   onScope: (scope: Scope) => void;
-  onPlan: (plan: Plan) => void;
+  isGuest: boolean;
+  onPlan: (plan: Plan) => Promise<string>;
 }
 
 const scopeValue = (scope: Scope) =>
@@ -24,7 +26,7 @@ function parseScope(value: string): Scope {
   return { kind: 'ghana' };
 }
 
-export function Results({ db, idea, location, scope, onScope, onPlan }: Props) {
+export function Results({ db, idea, location, scope, onScope, isGuest, onPlan }: Props) {
   const [prices, setPrices] = useState<Price[]>([]);
   const all = useMemo(() => findPlaces(db, idea, location), [db, idea, location]);
   const regions = useMemo(() => regionsOf(db), [db]);
@@ -110,13 +112,13 @@ export function Results({ db, idea, location, scope, onScope, onPlan }: Props) {
               )}
             </div>
           )}
-          <PlaceList key={`exact${listKey}`} places={exact} idea={idea} onPlan={onPlan} />
+          <PlaceList key={`exact${listKey}`} places={exact} idea={idea} isGuest={isGuest} onPlan={onPlan} />
 
           {similar.length > 0 && (
             <>
               <h3 className="group">Similar places</h3>
               <p className="group-note">These may not offer exactly this, so call or check first.</p>
-              <PlaceList key={`similar${listKey}`} places={similar} idea={idea} onPlan={onPlan} />
+              <PlaceList key={`similar${listKey}`} places={similar} idea={idea} isGuest={isGuest} onPlan={onPlan} />
             </>
           )}
 
@@ -131,12 +133,12 @@ export function Results({ db, idea, location, scope, onScope, onPlan }: Props) {
   );
 }
 
-function PlaceList({ places, idea, onPlan }: { places: Place[]; idea: Idea; onPlan: (plan: Plan) => void }) {
+function PlaceList({ places, idea, isGuest, onPlan }: { places: Place[]; idea: Idea; isGuest: boolean; onPlan: (plan: Plan) => Promise<string> }) {
   const [shown, setShown] = useState(PAGE);
   return (
     <>
       <ul className="places">
-        {places.slice(0, shown).map((place) => <PlaceRow key={place.id} place={place} idea={idea} onPlan={onPlan} />)}
+        {places.slice(0, shown).map((place) => <PlaceRow key={place.id} place={place} idea={idea} isGuest={isGuest} onPlan={onPlan} />)}
       </ul>
       {places.length > shown && (
         <button className="button" type="button" onClick={() => setShown(shown + PAGE)}>Show more</button>
@@ -145,15 +147,19 @@ function PlaceList({ places, idea, onPlan }: { places: Place[]; idea: Idea; onPl
   );
 }
 
-function PlaceRow({ place, idea, onPlan }: { place: Place; idea: Idea; onPlan: (plan: Plan) => void }) {
+function PlaceRow({ place, idea, isGuest, onPlan }: { place: Place; idea: Idea; isGuest: boolean; onPlan: (plan: Plan) => Promise<string> }) {
   const [planning, setPlanning] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState('');
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState('19:00');
 
-  const save = (event: FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    onPlan({
+    setBusy(true);
+    setProblem('');
+    const plan: Plan = {
       id: `${Date.now()}-${place.id}`,
       ideaName: idea.name,
       placeName: place.name,
@@ -161,9 +167,15 @@ function PlaceRow({ place, idea, onPlan }: { place: Place; idea: Idea; onPlan: (
       mapsUrl: place.mapsUrl,
       date,
       time,
-    });
-    setPlanning(false);
-    setSaved(true);
+    };
+    try {
+      setSaved(await onPlan(plan));
+      setPlanning(false);
+    } catch (error) {
+      setProblem(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -178,19 +190,22 @@ function PlaceRow({ place, idea, onPlan }: { place: Place; idea: Idea; onPlan: (
       </div>
       <p className="price" title={PRICE_NAME[place.price]}>{PRICE_LABEL[place.price]}</p>
       <div className="place-actions">
-        <button className="button" type="button" aria-expanded={planning} onClick={() => { setPlanning(!planning); setSaved(false); }}>
-          Plan this
+        <button className="button" type="button" aria-expanded={planning} onClick={() => { setPlanning(!planning); setSaved(''); setProblem(''); }}>
+          {isGuest ? 'Pick this' : 'Plan this'}
         </button>
         <a href={place.mapsUrl} target="_blank" rel="noreferrer">Map</a>
         {place.phone && <a href={`tel:${place.phone.replace(/[^\d+]/g, '')}`}>Call</a>}
         {place.website && <a href={place.website} target="_blank" rel="noreferrer">Website</a>}
-        <span role="status">{saved && <>Saved to <a href="#/plans">My dates</a></>}</span>
+        <span role="status">{saved && <>{saved}. <a href="#/plans">See {isGuest ? 'dates sent' : 'my dates'}</a></>}</span>
       </div>
       {planning && (
         <form className="plan-form" onSubmit={save}>
           <label>Day<input type="date" required min={today()} value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <label>Time<input type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></label>
-          <button className="button solid" type="submit">Save date</button>
+          <button className="button solid" type="submit" disabled={busy}>
+            {isGuest ? (busy ? 'Sending…' : 'Send date') : busy ? 'Saving…' : 'Save date'}
+          </button>
+          {problem && <p className="problem" role="alert">{problem}</p>}
         </form>
       )}
     </li>
