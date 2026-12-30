@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SERVICE_URL } from './config';
-import { useStored, type Plan } from './lib';
+import { useStored, type Plan, type SaveResult } from './lib';
 import * as service from './service';
 
 /** Saved dates: on this device only, sent with a guest code, or kept in the owner's private file. */
@@ -39,7 +39,7 @@ export function useDates() {
   const refresh = useCallback(async () => {
     if (!session || !SERVICE_URL) return;
     try {
-      const waiting = latest.current.filter((plan) => !plan.synced).slice(0, 100);
+      const waiting = latest.current.filter((plan) => !plan.synced && !plan.sent).slice(0, 100);
       apply(waiting.length > 0 ? await service.saveDates(session, waiting) : await service.getState(session));
     } catch (error) {
       failed(error);
@@ -57,27 +57,38 @@ export function useDates() {
     };
   }, [refresh]);
 
-  /** Resolves with what to tell the person; rejects when a guest's date wasn't sent. */
-  const addPlan = async (plan: Plan): Promise<string> => {
+  const send = async (code: string, plan: Plan) => {
+    try {
+      await service.sendDate(code, plan);
+    } catch (error) {
+      if (error instanceof service.ServiceError && error.status === 401) setGuestCode(null);
+      throw error;
+    }
+  };
+
+  /** Rejects when a guest's date wasn't sent, so the form can stay open. */
+  const addPlan = async (plan: Plan): Promise<SaveResult> => {
     if (guestCode && !session) {
-      try {
-        await service.sendDate(guestCode, plan);
-      } catch (error) {
-        if (error instanceof service.ServiceError && error.status === 401) setGuestCode(null);
-        throw error;
-      }
-      setPlans((old) => [...old, plan]);
-      return 'Sent';
+      await send(guestCode, plan);
+      setPlans((old) => [...old, { ...plan, sent: true }]);
+      return 'sent';
     }
     setPlans((old) => [...old, plan]);
-    if (!session) return 'Saved';
+    if (!session) return 'device';
     try {
       apply(await service.saveDates(session, [plan]));
-      return 'Saved';
+      return 'saved';
     } catch (error) {
       failed(error);
-      return 'Saved on this device for now';
+      return 'waiting';
     }
+  };
+
+  /** Sends a date that was saved before the guest had a code. */
+  const sendPlan = async (plan: Plan) => {
+    if (!guestCode) return;
+    await send(guestCode, plan);
+    setPlans((old) => old.map((item) => (item.id === plan.id ? { ...item, sent: true } : item)));
   };
 
   const removePlan = async (plan: Plan) => {
@@ -129,6 +140,6 @@ export function useDates() {
 
   return {
     plans, codes, problem, signedIn: Boolean(session), isGuest: Boolean(guestCode) && !session,
-    addPlan, removePlan, signIn, signOut, createCode, cancelCode, setGuestCode,
+    addPlan, sendPlan, removePlan, signIn, signOut, createCode, cancelCode, setGuestCode,
   };
 }

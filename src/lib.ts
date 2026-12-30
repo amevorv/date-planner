@@ -13,7 +13,17 @@ export interface Plan {
   from?: string | null;
   /** True once it's in the owner's private file. */
   synced?: boolean;
+  /** True once a guest has sent it with a code. */
+  sent?: boolean;
 }
+
+export const when = (plan: Plan) =>
+  new Date(`${plan.date}T${plan.time}`).toLocaleString(undefined, {
+    weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  });
+
+/** What happened to a date after saving it. */
+export type SaveResult = 'sent' | 'saved' | 'waiting' | 'device';
 
 export const PRICE_LABEL: Record<Price, string> = { 0: 'Free', 1: '₵', 2: '₵₵', 3: '₵₵₵' };
 export const PRICE_NAME: Record<Price, string> = { 0: 'Free', 1: 'Low cost', 2: 'Mid-range', 3: 'Splurge' };

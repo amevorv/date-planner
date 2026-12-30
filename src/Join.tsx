@@ -34,7 +34,7 @@ export function Join({ code: given, onJoined }: { code: string; onJoined: (code:
   return (
     <section>
       <h2>Pick our next date</h2>
-      <p className="lead">Enter your six-letter code to start.</p>
+      <p className="lead">Enter the six-letter code you were given. Dates you send will go to that person.</p>
       <form className="stack" onSubmit={submit}>
         <label>
           Code

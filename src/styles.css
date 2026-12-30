@@ -85,6 +85,11 @@ select { min-height: 44px; margin-left: 8px; padding: 0 10px; border: 1.5px soli
 .note .button { margin-top: 10px; }
 .note-actions { display: flex; flex-wrap: wrap; gap: 0 10px; }
 select { max-width: 220px; }
+.mode { padding: 0 20px 8px; color: var(--soft); }
+.saved-status { grid-column: 1 / -1; }
+.saved { background: var(--surface); border-radius: 12px; padding: 14px; }
+.saved .note-actions { margin-top: 10px; }
+a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .lead { margin: 10px 0 16px; max-width: 65ch; }
 .stack { display: grid; gap: 12px; justify-items: start; max-width: 360px; }
 .stack label { display: grid; gap: 4px; width: 100%; }
@@ -115,7 +120,8 @@ select { max-width: 220px; }
   .location { grid-column: 2; grid-row: 1; }
   .plans-link { grid-column: 3; }
   .app { display: grid; grid-template-columns: minmax(380px, 5fr) 7fr; }
-  .top { grid-column: 1 / -1; }
+  .top, .mode { grid-column: 1 / -1; }
+  .mode { padding: 10px 32px; border-bottom: 1px solid var(--line); }
   .app .ideas, .app:not(.is-open) .panel, .panel { display: block; }
   .is-open .ideas { display: block; }
   .ideas, .panel { padding: 28px 32px 64px; }

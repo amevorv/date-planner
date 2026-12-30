@@ -1,7 +1,9 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import type { Idea } from './ideas';
-import { formatDistance, PRICE_LABEL, PRICE_NAME, PRICES, RADII, today, type Plan } from './lib';
+import { formatDistance, PRICE_LABEL, PRICE_NAME, PRICES, RADII, today, type Plan, type SaveResult } from './lib';
 import { messageOf } from './service';
+import { SERVICE_URL } from './config';
+import { ShareButton } from './ShareButton';
 import { findPlaces, inScope, regionsOf, type Database, type Location, type Place, type Price, type Scope } from './places';
 
 const PAGE = 20;
@@ -13,7 +15,7 @@ interface Props {
   scope: Scope;
   onScope: (scope: Scope) => void;
   isGuest: boolean;
-  onPlan: (plan: Plan) => Promise<string>;
+  onPlan: (plan: Plan) => Promise<SaveResult>;
 }
 
 const scopeValue = (scope: Scope) =>
@@ -133,7 +135,7 @@ export function Results({ db, idea, location, scope, onScope, isGuest, onPlan }:
   );
 }
 
-function PlaceList({ places, idea, isGuest, onPlan }: { places: Place[]; idea: Idea; isGuest: boolean; onPlan: (plan: Plan) => Promise<string> }) {
+function PlaceList({ places, idea, isGuest, onPlan }: { places: Place[]; idea: Idea; isGuest: boolean; onPlan: (plan: Plan) => Promise<SaveResult> }) {
   const [shown, setShown] = useState(PAGE);
   return (
     <>
@@ -147,9 +149,16 @@ function PlaceList({ places, idea, isGuest, onPlan }: { places: Place[]; idea: I
   );
 }
 
-function PlaceRow({ place, idea, isGuest, onPlan }: { place: Place; idea: Idea; isGuest: boolean; onPlan: (plan: Plan) => Promise<string> }) {
+const SAVED_MESSAGE: Record<SaveResult, string> = {
+  sent: 'Sent.',
+  saved: 'Saved.',
+  waiting: 'Saved on this device for now. It will upload when you’re back online.',
+  device: 'Saved on this device only. Nobody else can see it.',
+};
+
+function PlaceRow({ place, idea, isGuest, onPlan }: { place: Place; idea: Idea; isGuest: boolean; onPlan: (plan: Plan) => Promise<SaveResult> }) {
   const [planning, setPlanning] = useState(false);
-  const [saved, setSaved] = useState('');
+  const [saved, setSaved] = useState<{ result: SaveResult; plan: Plan } | null>(null);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [date, setDate] = useState(today);
@@ -169,7 +178,7 @@ function PlaceRow({ place, idea, isGuest, onPlan }: { place: Place; idea: Idea; 
       time,
     };
     try {
-      setSaved(await onPlan(plan));
+      setSaved({ result: await onPlan(plan), plan });
       setPlanning(false);
     } catch (error) {
       setProblem(messageOf(error));
@@ -190,13 +199,25 @@ function PlaceRow({ place, idea, isGuest, onPlan }: { place: Place; idea: Idea; 
       </div>
       <p className="price" title={PRICE_NAME[place.price]}>{PRICE_LABEL[place.price]}</p>
       <div className="place-actions">
-        <button className="button" type="button" aria-expanded={planning} onClick={() => { setPlanning(!planning); setSaved(''); setProblem(''); }}>
+        <button className="button" type="button" aria-expanded={planning} onClick={() => { setPlanning(!planning); setSaved(null); setProblem(''); }}>
           {isGuest ? 'Pick this' : 'Plan this'}
         </button>
         <a href={place.mapsUrl} target="_blank" rel="noreferrer">Map</a>
         {place.phone && <a href={`tel:${place.phone.replace(/[^\d+]/g, '')}`}>Call</a>}
         {place.website && <a href={place.website} target="_blank" rel="noreferrer">Website</a>}
-        <span role="status">{saved && <>{saved}. <a href="#/plans">See {isGuest ? 'dates sent' : 'my dates'}</a></>}</span>
+      </div>
+      <div role="status" className="saved-status">
+        {saved && (
+          <div className="saved">
+            <p>{SAVED_MESSAGE[saved.result]} <a href="#/plans">See my dates</a></p>
+            {saved.result === 'device' && (
+              <div className="note-actions">
+                {SERVICE_URL && <a className="button" href="#/join">Have a code? Send it</a>}
+                <ShareButton plan={saved.plan} />
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {planning && (
         <form className="plan-form" onSubmit={save}>

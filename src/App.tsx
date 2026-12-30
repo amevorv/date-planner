@@ -3,7 +3,7 @@ import { IDEAS, ideaById } from './ideas';
 import type { Database, Location, Scope } from './places';
 import { SERVICE_URL } from './config';
 import { Join } from './Join';
-import { useHash, useStored } from './lib';
+import { today, useHash, useStored } from './lib';
 import { LocationBar } from './LocationBar';
 import { Owner } from './Owner';
 import { Plans } from './Plans';
@@ -43,9 +43,16 @@ export function App({ db }: { db: Database }) {
         <LocationBar db={db} location={location} scope={scope} onScope={setScope}
           onChange={(next) => { setLocation(next); if (scope.kind !== 'near') setScope(NEARBY); }} />
         <a className="plans-link" href="#/plans" aria-current={showPlans ? 'page' : undefined}>
-          {isGuest ? 'Dates sent' : 'My dates'}{plans.length > 0 && <span className="count">{plans.length}</span>}
+          My dates{plans.length > 0 && <span className="count">{plans.length}</span>}
         </a>
       </header>
+      {SERVICE_URL && !join && !showOwner && (
+        <p className="mode">
+          {dates.signedIn ? 'Signed in as the owner'
+            : isGuest ? 'Planning with a code: dates you send are shared'
+            : <>Planning on your own. <a href="#/join">Have a code?</a></>}
+        </p>
+      )}
 
       <nav className="ideas" aria-label="Date ideas">
         <div className="ideas-head">
@@ -73,7 +80,12 @@ export function App({ db }: { db: Database }) {
         {showPlans && <Plans dates={dates} />}
         {showOwner && <Owner dates={dates} />}
         {join && (
-          <Join key={route} code={join[1] ?? ''} onJoined={(code) => { dates.setGuestCode(code); window.location.replace('#/'); }} />
+          <Join key={route} code={join[1] ?? ''} onJoined={(code) => { 
+            dates.setGuestCode(code);
+            // Dates saved before entering the code haven't gone anywhere, so offer to send them.
+            const unsent = plans.some((plan) => !plan.sent && !plan.synced && plan.date >= today());
+            window.location.replace(unsent ? '#/plans' : '#/');
+          }} />
         )}
         {idea && (
           <Results key={idea.id} db={db} idea={idea} location={location} scope={scope} onScope={setScope}
